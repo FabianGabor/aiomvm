@@ -29,6 +29,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      release: ${{ steps.version.outputs.release }}
       version: ${{ steps.version.outputs.version }}
       previous: ${{ steps.version.outputs.previous }}
     steps:
@@ -59,6 +60,7 @@ jobs:
   build:
     name: Csomag készítése
     needs: [checks, version]
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

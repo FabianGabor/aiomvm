@@ -9,14 +9,19 @@ Prints ``key=value`` lines suitable for ``$GITHUB_OUTPUT``.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from datetime import datetime
+from http import HTTPStatus
 from zoneinfo import ZoneInfo
 
 TAG_RE = re.compile(r"^(\d{4})\.(\d{1,2})\.(\d+)(?:-beta\.(\d+))?$")
 TIMEZONE = ZoneInfo("Europe/Budapest")
+PYPI_URL = "https://pypi.org/pypi/aiomvm/json"
 WITHDRAWN: frozenset[str] = frozenset()
 
 
@@ -55,6 +60,41 @@ def previous_stable(tags: list[str]) -> str:
     return max(stable)[1] if stable else ""
 
 
+def published_tags() -> list[str]:
+    """
+    Return the versions that are on PyPI, in the form of the tags.
+
+    A release may upload a package and then fail to push its tag; the number is
+    taken nevertheless.
+    """
+    try:
+        with urllib.request.urlopen(PYPI_URL, timeout=30) as response:
+            releases = json.load(response)["releases"]
+    except urllib.error.HTTPError as err:
+        if err.code == HTTPStatus.NOT_FOUND:
+            return []
+        raise
+    return [re.sub(r"b(\d+)$", r"-beta.\1", version) for version in releases]
+
+
+def latest_tag(tags: list[str], channel: str) -> str:
+    """Return the tag that the channel released last."""
+    keys = [
+        ((int(m[1]), int(m[2]), int(m[3]), m[4] is None, int(m[4] or 0)), tag)
+        for tag in tags
+        if (m := TAG_RE.match(tag)) and (channel == "beta" or m[4] is None)
+    ]
+    return max(keys)[1] if keys else ""
+
+
+def has_changes(since: str) -> bool:
+    """Return whether the package differs from the one of a tag."""
+    if not since:
+        return True
+    diff = ["git", "diff", "--quiet", since, "HEAD", "--", "src"]
+    return subprocess.run(diff, check=False).returncode != 0
+
+
 def main() -> int:
     """Print the next version for the requested channel."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -72,11 +112,17 @@ def main() -> int:
         ["git", "tag", "--list"], check=True, capture_output=True, text=True
     ).stdout.split()
 
-    version = next_version(tags, year, month, args.channel)
+    last = latest_tag(tags, args.channel)
+    if not has_changes(last):
+        print("release=false")
+        return 0
+
+    version = next_version([*tags, *published_tags()], year, month, args.channel)
     if version in tags:
         print(f"A(z) {version} címke már létezik.", file=sys.stderr)
         return 1
 
+    print("release=true")
     print(f"version={version}")
     print(f"previous={previous_stable(tags)}")
     print(f"prerelease={'true' if args.channel == 'beta' else 'false'}")
