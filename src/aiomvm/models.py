@@ -62,8 +62,8 @@ class Register:
     """One counter of a meter, for example the night tariff."""
 
     meter_serial: str
-    register_id: str
-    register_type: str
+    register_id: str | None
+    register_type: str | None
     register_name: str | None
     dictatable: bool
     last_reading: MeterReading | None
@@ -71,7 +71,9 @@ class Register:
     @property
     def key(self) -> str:
         """Return an identifier that is unique within the place."""
-        return f"{self.meter_serial}-{self.register_id}"
+        # MVM does not number every counter; the type tells them apart then.
+        suffix = self.register_id or self.register_type
+        return f"{self.meter_serial}-{suffix}" if suffix else self.meter_serial
 
 
 @dataclass(frozen=True, slots=True)

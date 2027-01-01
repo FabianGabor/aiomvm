@@ -4,6 +4,7 @@ Pure parsers of the API responses.
 The field names are those of the Android app's own data classes.
 """
 
+from collections import Counter
 from typing import Any
 
 from .errors import MvmParseError
@@ -78,9 +79,11 @@ def _parse_meter(item: dict[str, Any]) -> Meter:
             address=read_text(place.get("cim")),
             utility=_UTILITIES.get(str(place.get("kozmuSzolgaltatas"))),
         ),
-        registers=tuple(
-            _parse_register(register)
-            for register in read_list(item.get("meroorak"), "registers")
+        registers=_distinct(
+            [
+                _parse_register(register)
+                for register in read_list(item.get("meroorak"), "registers")
+            ]
         ),
         dictation_period=_parse_period(item.get("diktalasiIdoszak")),
         annual_reading_period=_parse_period(item.get("evesLeolvasasiIdoszak")),
@@ -90,12 +93,24 @@ def _parse_meter(item: dict[str, Any]) -> Meter:
     )
 
 
+def _distinct(registers: list[Register]) -> tuple[Register, ...]:
+    """Leave out the counters that cannot be told apart from each other."""
+    keys = Counter(register.key for register in registers)
+    return tuple(register for register in registers if keys[register.key] == 1)
+
+
+def _number_or_text(value: object) -> str | None:
+    """Return an identifier that may arrive as a number, as the app accepts it."""
+    return str(value) if type(value) is int else read_text(value)
+
+
 def _parse_register(item: dict[str, Any]) -> Register:
     meter = read_object(item.get("meroora"), "meter")
     return Register(
         meter_serial=require_text(meter.get("gyariSzam"), "serial number"),
-        register_id=require_text(meter.get("szamlaloAzonosito"), "register ID"),
-        register_type=require_text(meter.get("szamlaloTipus"), "register type"),
+        # Optional in the app too.
+        register_id=_number_or_text(meter.get("szamlaloAzonosito")),
+        register_type=read_text(meter.get("szamlaloTipus")),
         register_name=read_text(meter.get("szamlaloTipusMegnevezes")),
         dictatable=read_bool(meter.get("diktalhato")) is True,
         last_reading=_parse_reading(item.get("utolsoMeroallas")),
