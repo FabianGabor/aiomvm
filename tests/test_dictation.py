@@ -264,6 +264,5 @@ async def test_body_leaves_out_what_mvm_did_not_send(session) -> None:
     await mvm.async_validate_readings(
         meter.place, [ReadingInput(meter.registers[0], 12100)]
     )
-    sent = session.calls[-1][2]["data"]
-    body = json.loads(b"".join([chunk async for chunk in sent]))
+    body = session.calls[-1][2]["json"]
     assert body["meroallasok"] == [{"gyariSzam": "E100", "meroallas": 12100}]
