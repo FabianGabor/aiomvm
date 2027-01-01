@@ -1,0 +1,11 @@
+__pycache__
+.pytest*
+.coverage
+coverage.xml
+.ruff_cache
+.mypy_cache
+.venv
+dist/
+*.apk
+*.apks
+*.har
