@@ -9,6 +9,7 @@ from typing import Any
 
 from .errors import MvmParseError
 from .models import (
+    BillingData,
     DictationResult,
     DictationStatus,
     Invoice,
@@ -211,7 +212,25 @@ def _parse_invoice(value: object, place_id: str) -> Invoice:
         ),
         status=status,
         billing_period=read_text(info.get("elszamolasiIdoszak")),
+        explanation_available=read_bool(info.get("szamlamagyarazoAvailable")),
     )
+
+
+def parse_billing_data(data: object) -> BillingData:
+    """Parse the response of ``api/v1/aram-szamlamagyarazo/.../szamlazasi-adatok``."""
+    response = read_object(data, "billing data")
+    return BillingData(
+        meter_serials=_texts(response.get("diktalasAdatok"), "meroGyariszamList"),
+        tariffs=_texts(response.get("partnerAdatok"), "tarifaList"),
+    )
+
+
+def _texts(part: object, name: str) -> tuple[str, ...]:
+    """Return the different texts of a list; nothing if the list is missing."""
+    values = part.get(name) if isinstance(part, dict) else None
+    if not isinstance(values, list):
+        return ()
+    return tuple(dict.fromkeys(text for value in values if (text := read_text(value))))
 
 
 def _parse_settled(*, flag: bool | None, status: str | None) -> bool | None:
