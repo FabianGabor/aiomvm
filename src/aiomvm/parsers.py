@@ -99,12 +99,17 @@ def _distinct(registers: list[Register]) -> tuple[Register, ...]:
     return tuple(register for register in registers if keys[register.key] == 1)
 
 
+def _number_or_text(value: object) -> str | None:
+    """Return an identifier that may arrive as a number, as the app accepts it."""
+    return str(value) if type(value) is int else read_text(value)
+
+
 def _parse_register(item: dict[str, Any]) -> Register:
     meter = read_object(item.get("meroora"), "meter")
     return Register(
         meter_serial=require_text(meter.get("gyariSzam"), "serial number"),
         # Optional in the app too.
-        register_id=read_text(meter.get("szamlaloAzonosito")),
+        register_id=_number_or_text(meter.get("szamlaloAzonosito")),
         register_type=read_text(meter.get("szamlaloTipus")),
         register_name=read_text(meter.get("szamlaloTipusMegnevezes")),
         dictatable=read_bool(meter.get("diktalhato")) is True,

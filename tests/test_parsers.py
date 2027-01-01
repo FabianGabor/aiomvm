@@ -64,6 +64,15 @@ def test_counter_without_an_id_or_a_type(absent: str | None) -> None:
     assert first_register.last_reading.value == 12000
 
 
+@pytest.mark.parametrize(
+    ("sent", "read"), [(1, "1"), (0, "0"), (True, None), (1.5, None)]
+)
+def test_numeric_counter_id(sent: object, read: str | None) -> None:
+    payload = meters_payload()
+    payload["meroorak"][0]["meroorak"][0]["meroora"]["szamlaloAzonosito"] = sent
+    assert parse_meters(payload)[0].registers[0].register_id == read
+
+
 def test_counters_that_cannot_be_told_apart_are_left_out() -> None:
     payload = meters_payload()
     electricity = payload["meroorak"][0]
