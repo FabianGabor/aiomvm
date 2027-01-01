@@ -1,10 +1,13 @@
 """Parsers of the API responses."""
 
+import dataclasses
+import typing
 from datetime import date
 
 import pytest
 from conftest import invoices_payload, meters_payload
 
+import aiomvm
 from aiomvm import (
     DictationStatus,
     MvmParseError,
@@ -154,3 +157,9 @@ def test_missing_current_list_is_an_error() -> None:
     del payload["aktualisSzamlaList"]
     with pytest.raises(MvmParseError):
         parse_invoices(payload)
+
+
+def test_type_hints_of_the_public_models_resolve() -> None:
+    for name in aiomvm.__all__:
+        if dataclasses.is_dataclass(value := getattr(aiomvm, name)):
+            typing.get_type_hints(value)

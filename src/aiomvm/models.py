@@ -1,12 +1,10 @@
 """Immutable results of the client."""
 
+# Needed at runtime too, for typing.get_type_hints() on the public models.
+from collections.abc import Mapping  # noqa: TC003
 from dataclasses import dataclass
+from datetime import date  # noqa: TC003
 from enum import StrEnum
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
-    from datetime import date
 
 
 class Utility(StrEnum):
