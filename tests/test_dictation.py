@@ -92,3 +92,13 @@ async def test_profile_stays_when_reloading_fails(session) -> None:
     assert "Application-User-Profile" not in session.calls[-1][2]["headers"]
     await mvm.async_get_invoices()
     assert session.calls[-1][2]["headers"]["Application-User-Profile"] == "7"
+
+
+async def test_cancelled_reading_is_an_error(session) -> None:
+    mvm = client(session)
+    meter = parse_meters(meters_payload())[0]
+    session.add("PUT", f"{DICTATION_URL}/befejezes", json={"meroallasSztornozva": True})
+    with pytest.raises(MvmRejectedError):
+        await mvm.async_finish_dictation(
+            meter.place, [ReadingInput(meter.registers[0], 1)], "S1"
+        )
