@@ -108,6 +108,8 @@ class BillingData:
 
     meter_serials: tuple[str, ...]
     tariffs: tuple[str, ...]
+    # The names of the fields of the answer, without values, for diagnostics.
+    fields: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

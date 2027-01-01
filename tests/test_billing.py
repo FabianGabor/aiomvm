@@ -7,7 +7,6 @@ import pytest
 from conftest import token_response
 
 from aiomvm import (
-    BillingData,
     MvmAuth,
     MvmClient,
     MvmConnectionError,
@@ -35,7 +34,8 @@ def test_meters_and_tariffs() -> None:
         "diktalasAdatok": {"meroGyariszamList": ["E1", " E1 ", "E2", "", None]},
         "partnerAdatok": {"tarifaList": ["A1", "GEO", "A1"]},
     }
-    assert parse_billing_data(data) == BillingData(("E1", "E2"), ("A1", "GEO"))
+    parsed = parse_billing_data(data)
+    assert (parsed.meter_serials, parsed.tariffs) == (("E1", "E2"), ("A1", "GEO"))
 
 
 @pytest.mark.parametrize(
@@ -47,7 +47,8 @@ def test_meters_and_tariffs() -> None:
     ],
 )
 def test_missing_lists_are_empty(data) -> None:
-    assert parse_billing_data(data) == BillingData((), ())
+    parsed = parse_billing_data(data)
+    assert (parsed.meter_serials, parsed.tariffs) == ((), ())
 
 
 def test_not_an_object() -> None:
@@ -82,7 +83,7 @@ async def test_request(client, session) -> None:
         url("S%2F1"),
         json={"partnerAdatok": {"tarifaList": ["B"]}},
     )
-    assert await client.async_get_billing_data("S/1") == BillingData((), ("B",))
+    assert (await client.async_get_billing_data("S/1")).tariffs == ("B",)
 
 
 @pytest.mark.parametrize("error", [aiohttp.ClientError, TimeoutError])
@@ -99,3 +100,16 @@ async def test_the_number_stays_out_of_errors(client, session, error) -> None:
 def test_numeric_serials_are_kept() -> None:
     data = {"diktalasAdatok": {"meroGyariszamList": [123, "123", True]}}
     assert parse_billing_data(data).meter_serials == ("123",)
+
+
+def test_field_names_without_values() -> None:
+    data = {
+        "partnerAdatok": {"tarifaList": ["A1"], "12345678": "x"},
+        "Kovacs Janos": 1,
+        "egyeb": "secret",
+    }
+    assert parse_billing_data(data).fields == (
+        "egyeb",
+        "partnerAdatok",
+        "partnerAdatok.tarifaList",
+    )

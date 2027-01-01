@@ -4,6 +4,7 @@ Pure parsers of the API responses.
 The field names are those of the Android app's own data classes.
 """
 
+import re
 from collections import Counter
 from typing import Any
 
@@ -51,6 +52,9 @@ _SETTLED = {
     "FOLYAMATBAN": False,
     "RESZBEN_KIEGYENLITETT": False,
 }
+
+
+_FIELD_NAME = re.compile(r"[A-Za-z_]{1,40}(\.[A-Za-z_]{1,40})?")
 
 
 def parse_active_profile(data: object) -> str | None:
@@ -222,7 +226,19 @@ def parse_billing_data(data: object) -> BillingData:
     return BillingData(
         meter_serials=_texts(response.get("diktalasAdatok"), "meroGyariszamList"),
         tariffs=_texts(response.get("partnerAdatok"), "tarifaList"),
+        fields=_field_names(response),
     )
+
+
+def _field_names(response: dict[str, Any]) -> tuple[str, ...]:
+    """Return the names of the fields, two levels deep, never a value."""
+    names: list[str] = []
+    for name, value in response.items():
+        names.append(name)
+        if isinstance(value, dict):
+            names.extend(f"{name}.{inner}" for inner in value)
+    # Only names that look like field names: a map could be keyed by data.
+    return tuple(sorted(n for n in names if _FIELD_NAME.fullmatch(n)))
 
 
 def _texts(part: object, name: str) -> tuple[str, ...]:
