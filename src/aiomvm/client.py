@@ -228,11 +228,16 @@ def _dictation_body(place: Place, readings: Sequence[ReadingInput]) -> dict[str,
         "uzletiPartnerAzonosito": {"id": place.partner_id},
         "felhasznalasiHelyAzonosito": {"id": place.id},
         "meroallasok": [
+            # Like the app, leave out what MVM did not send.
             {
-                "gyariSzam": reading.register.meter_serial,
-                "meroallas": reading.value,
-                "szamlaloAzonosito": reading.register.register_id,
-                "szamlaloTipus": reading.register.register_type,
+                name: value
+                for name, value in (
+                    ("gyariSzam", reading.register.meter_serial),
+                    ("meroallas", reading.value),
+                    ("szamlaloAzonosito", reading.register.register_id),
+                    ("szamlaloTipus", reading.register.register_type),
+                )
+                if value is not None
             }
             for reading in readings
         ],

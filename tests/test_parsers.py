@@ -49,6 +49,39 @@ def test_meter_with_missing_optional_values() -> None:
     assert all(r.last_reading is None for r in meter.registers)
 
 
+@pytest.mark.parametrize("absent", [None, "", "   "])
+def test_counter_without_an_id_or_a_type(absent: str | None) -> None:
+    payload = meters_payload()
+    first, second = payload["meroorak"][0]["meroorak"]
+    first["meroora"]["szamlaloAzonosito"] = absent
+    second["meroora"]["szamlaloAzonosito"] = absent
+    second["meroora"]["szamlaloTipus"] = absent
+    first_register, second_register = parse_meters(payload)[0].registers
+    assert first_register.register_id is None
+    assert first_register.key == f"E100-{first_register.register_type}"
+    assert second_register.register_type is None
+    assert second_register.key == "E100"
+    assert first_register.last_reading.value == 12000
+
+
+@pytest.mark.parametrize(
+    ("sent", "read"), [(1, "1"), (0, "0"), (True, None), (1.5, None)]
+)
+def test_numeric_counter_id(sent: object, read: str | None) -> None:
+    payload = meters_payload()
+    payload["meroorak"][0]["meroorak"][0]["meroora"]["szamlaloAzonosito"] = sent
+    assert parse_meters(payload)[0].registers[0].register_id == read
+
+
+def test_counters_that_cannot_be_told_apart_are_left_out() -> None:
+    payload = meters_payload()
+    electricity = payload["meroorak"][0]
+    first = electricity["meroorak"][0]
+    del first["meroora"]["szamlaloAzonosito"]
+    electricity["meroorak"] = [first, first, electricity["meroorak"][1]]
+    assert [r.key for r in parse_meters(payload)[0].registers] == ["E100-2"]
+
+
 @pytest.mark.parametrize("payload", [None, [], {}, {"meroorak": [{}]}])
 def test_meters_of_wrong_shape(payload: object) -> None:
     with pytest.raises(MvmParseError):
