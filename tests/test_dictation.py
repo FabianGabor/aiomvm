@@ -22,6 +22,8 @@ from aiomvm import (
     MvmAuthError,
     MvmClient,
     MvmConnectionError,
+    MvmParseError,
+    MvmRateLimitError,
     MvmRejectedError,
     MvmUnknownOutcomeError,
     ReadingInput,
@@ -167,3 +169,34 @@ async def test_finishing_is_not_resent_on_a_broken_connection(monkeypatch) -> No
                 meter.place, [ReadingInput(meter.registers[0], 1)], "S1"
             )
     assert received == ["POST", "PUT"]
+
+
+async def test_rate_limited_finish_is_not_an_unknown_outcome(session) -> None:
+    mvm = client(session)
+    meter = parse_meters(meters_payload())[0]
+    session.add("PUT", f"{DICTATION_URL}/befejezes", status=429)
+    with pytest.raises(MvmRateLimitError):
+        await mvm.async_finish_dictation(
+            meter.place, [ReadingInput(meter.registers[0], 1)], "S1"
+        )
+
+
+async def test_failed_refresh_before_finishing_sends_nothing(session) -> None:
+    session.add("POST", TOKEN_URL, status=500)
+    mvm = MvmClient(session, MvmAuth(session, "refresh-0"))
+    meter = parse_meters(meters_payload())[0]
+    with pytest.raises(MvmConnectionError):
+        await mvm.async_finish_dictation(
+            meter.place, [ReadingInput(meter.registers[0], 1)], "S1"
+        )
+    assert [call[0] for call in session.calls] == ["POST"]
+
+
+@pytest.mark.parametrize("url", [TOKEN_URL, INVOICES_URL])
+async def test_unreadable_answers_are_not_kept_in_the_error(session, url) -> None:
+    mvm = client(session)
+    session.add("POST" if url == TOKEN_URL else "GET", url, text="<secret>")
+    with pytest.raises(MvmParseError) as error:
+        await mvm.async_get_invoices()
+    assert error.value.__cause__ is None
+    assert error.value.__context__ is None
