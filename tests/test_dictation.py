@@ -32,6 +32,8 @@ from aiomvm import client as client_module
 from aiomvm.const import TOKEN_URL
 from aiomvm.parsers import parse_meters
 
+FINISHED = {"meroallasSztornozva": False}
+
 
 def client(session):
     session.add("POST", TOKEN_URL, json=token_response())
@@ -58,7 +60,7 @@ async def test_dictation_steps(session) -> None:
         f"{DICTATION_URL}/inditas",
         json={"diktalasAllapot": "ELOKESZITETT"},
     )
-    session.add("PUT", f"{DICTATION_URL}/befejezes", json={})
+    session.add("PUT", f"{DICTATION_URL}/befejezes", json=FINISHED)
     checked = await mvm.async_validate_readings(meter.place, readings)
     assert checked.status is DictationStatus.PREPARED
     await mvm.async_start_dictation(meter.place, readings)
@@ -206,7 +208,7 @@ async def test_unreadable_answers_are_not_kept_in_the_error(session, url) -> Non
 async def test_finishing_asks_for_the_token_once(session, monkeypatch) -> None:
     mvm = client(session)
     meter = parse_meters(meters_payload())[0]
-    session.add("PUT", f"{DICTATION_URL}/befejezes", json={})
+    session.add("PUT", f"{DICTATION_URL}/befejezes", json=FINISHED)
     asked: list[str] = []
 
     async def token(*, rejected: str | None = None) -> str:
@@ -229,3 +231,23 @@ async def test_bad_token_field_is_not_kept_in_the_error(session, lifetime) -> No
         await MvmAuth(session, "refresh-0").async_access_token()
     assert error.value.__cause__ is None
     assert error.value.__context__ is None
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"json": {}},
+        {"json": []},
+        {"json": {"meroallasSztornozva": "false"}},
+        {"json": {"meroallasSztornozva": 0}},
+        {"status": 204},
+    ],
+)
+async def test_finishing_needs_an_explicit_answer(session, answer) -> None:
+    mvm = client(session)
+    meter = parse_meters(meters_payload())[0]
+    session.add("PUT", f"{DICTATION_URL}/befejezes", **answer)
+    with pytest.raises(MvmUnknownOutcomeError):
+        await mvm.async_finish_dictation(
+            meter.place, [ReadingInput(meter.registers[0], 1)], "S1"
+        )
