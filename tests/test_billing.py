@@ -17,6 +17,9 @@ from aiomvm import (
 from aiomvm.const import API_URL, TOKEN_URL
 from aiomvm.parsers import parse_billing_data, parse_invoices
 
+# A constant, so that the source lines in a traceback do not spell it out.
+SECRET_NUMBER = "SECRET123"
+
 
 @pytest.fixture
 def client(session) -> MvmClient:
@@ -85,13 +88,11 @@ async def test_request(client, session) -> None:
 @pytest.mark.parametrize("error", [aiohttp.ClientError, TimeoutError])
 async def test_the_number_stays_out_of_errors(client, session, error) -> None:
     session.add("POST", TOKEN_URL, json=token_response())
-    # Joined, so that the source lines in the traceback do not spell it out.
-    number = "".join(("SEC", "RET123"))
-    address = url(number)
+    address = url(SECRET_NUMBER)
     session.add("GET", address, exc=error(f"failed for url='{address}'"))
     with pytest.raises(MvmConnectionError) as caught:
-        await client.async_get_billing_data(number)
-    assert number not in "".join(traceback.format_exception(caught.value))
+        await client.async_get_billing_data(SECRET_NUMBER)
+    assert SECRET_NUMBER not in "".join(traceback.format_exception(caught.value))
     assert caught.value.__context__ is None
 
 
