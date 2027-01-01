@@ -126,9 +126,14 @@ class MvmClient:
         except (MvmConnectionError, MvmParseError) as err:
             msg = "It is unknown whether MVM recorded the reading"
             raise MvmUnknownOutcomeError(msg) from err
-        if isinstance(data, dict) and data.get("meroallasSztornozva") is True:
+        cancelled = data.get("meroallasSztornozva") if isinstance(data, dict) else None
+        if cancelled is True:
             msg = "MVM cancelled the reading"
             raise MvmRejectedError(msg)
+        # Only an explicit answer confirms a write that can affect a bill.
+        if cancelled is not False:
+            msg = "MVM's answer does not say whether it recorded the reading"
+            raise MvmUnknownOutcomeError(msg)
 
     async def _async_request(
         self,
