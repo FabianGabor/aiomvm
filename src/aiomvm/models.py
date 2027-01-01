@@ -99,6 +99,15 @@ class Invoice:
     settled: bool | None
     status: str | None
     billing_period: str | None
+    explanation_available: bool | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class BillingData:
+    """What the explanation of one electricity invoice bills."""
+
+    meter_serials: tuple[str, ...]
+    tariffs: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
