@@ -155,12 +155,14 @@ def parse_invoices(data: object) -> Invoices:
     invoices: dict[str, Invoice] = {}
     places: dict[str, Place] = {}
     balances: dict[str, int] = {}
+    fields: set[str] = set()
 
     def add(entries: list[dict[str, Any]]) -> None:
         for entry in entries:
             place = _parse_legacy_place(entry.get("felhasznalasiHely"))
             places.setdefault(place.id, place)
             invoice = _parse_invoice(entry.get("szamlaInfo"), place.id)
+            fields.update(filter(_FIELD_NAME.fullmatch, entry["szamlaInfo"]))
             invoices.setdefault(invoice.number, invoice)
 
     # The current list comes first: its places and invoices are the fresher ones.
@@ -188,6 +190,7 @@ def parse_invoices(data: object) -> Invoices:
         invoices=tuple(invoices.values()),
         places=tuple(places.values()),
         balances=balances,
+        invoice_fields=tuple(sorted(fields)),
     )
 
 
@@ -217,6 +220,7 @@ def _parse_invoice(value: object, place_id: str) -> Invoice:
         status=status,
         billing_period=read_text(info.get("elszamolasiIdoszak")),
         explanation_available=read_bool(info.get("szamlamagyarazoAvailable")),
+        meter_serial=_number_or_text(info.get("meroszam")),
     )
 
 
