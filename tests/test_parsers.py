@@ -225,3 +225,25 @@ def test_invoice_with_an_empty_place_uses_the_one_of_its_group() -> None:
     entry = payload["legutobbiSzamlaList"][0]["szamlaList"][0]
     entry["felhasznalasiHely"] = None
     assert {i.place_id for i in parse_invoices(payload).invoices} == {"FH1"}
+
+
+@pytest.mark.parametrize(
+    ("value", "serial"),
+    [("E1", "E1"), (12345, "12345"), (" E1 ", "E1"), ("", None), (None, None)],
+)
+def test_invoice_names_its_meter(value, serial) -> None:
+    payload = invoices_payload()
+    payload["aktualisSzamlaList"][0]["szamlaInfo"]["meroszam"] = value
+    assert parse_invoices(payload).invoices[0].meter_serial == serial
+
+
+def test_invoice_fields_are_names_only() -> None:
+    payload = invoices_payload()
+    info = payload["aktualisSzamlaList"][0]["szamlaInfo"]
+    info["meroszam"] = "SECRET-1"
+    info["123456"] = "keyed by data"
+    fields = parse_invoices(payload).invoice_fields
+    assert "meroszam" in fields
+    assert "szamlaSorszam" in fields
+    assert "123456" not in fields
+    assert "SECRET-1" not in str(fields)
