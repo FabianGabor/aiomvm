@@ -1,0 +1,189 @@
+name: Kiadás
+
+# PyPI trusts this file name and the "pypi" environment. Keep the upload in this
+# workflow: Trusted Publishing doesn't support reusable workflows.
+on:
+  # dev only collects the work. A merge that changes the package is released: beta as a beta, main as a stable version.
+  push:
+    branches: [main, beta]
+  # To start a release again; it does nothing if there is nothing new.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # Per branch, so that a waiting stable release is never replaced by a beta.
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Ellenőrzés
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    name: Verziószám
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      previous: ${{ steps.version.outputs.previous }}
+    steps:
+      - name: A forráság ellenőrzése
+        if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/beta'
+        run: |
+          echo "::error::Kiadás csak a beta (béta) és a main (stabil) ágról indítható."
+          exit 1
+
+      - name: Tároló letöltése
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Python beállítása
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ".python-version"
+
+      - name: Verziószám kiszámítása
+        id: version
+        env:
+          CHANNEL: ${{ github.ref_name == 'main' && 'stable' || 'beta' }}
+        run: |
+          python scripts/next_version.py "$CHANNEL" > "$RUNNER_TEMP/version"
+          cat "$RUNNER_TEMP/version" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Csomag készítése
+    needs: [checks, version]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Tároló letöltése
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Python beállítása
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ".python-version"
+
+      - name: uv beállítása
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+          enable-cache: false
+
+      # The tag is 2027.1.0-beta.1, the package the same version as PEP 440 (2027.1.0b1).
+      - name: Verziószám beírása
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: uv version --no-sync "$VERSION"
+
+      - name: Csomag készítése
+        run: uv build
+
+      - name: Az elkészült csomag kipróbálása
+        run: |
+          for package in dist/*.whl dist/*.tar.gz; do
+            uv run --isolated --no-project --with "$package" python -c "import aiomvm; print(aiomvm.__file__)"
+          done
+
+      - name: Csomag megőrzése
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+
+  # PyPI trusts this workflow and environment (Trusted Publisher), so there is no token.
+  # Only this job may ask for the identity; it runs no code of the repository.
+  pypi:
+    name: Feltöltés a PyPI-ra
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Csomag letöltése
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+
+      - name: uv beállítása
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+          enable-cache: false
+
+      - name: Feltöltés
+        # A repeated run skips the files that are already there.
+        run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/
+
+  # Last, so that a tag and a GitHub release always have a package on PyPI.
+  github:
+    name: GitHub-kiadás
+    needs: [version, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Tároló letöltése
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Python beállítása
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ".python-version"
+
+      - name: uv beállítása
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+          enable-cache: false
+
+      # The release commit is only reachable through its tag, so the protected
+      # branches need no bypass. A repeated run keeps the tag.
+      - name: Kiadási commit és címke létrehozása
+        run: |
+          if git rev-parse --quiet --verify "refs/tags/$VERSION"; then
+            exit 0
+          fi
+          uv version --no-sync "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --allow-empty -m "chore(release): $VERSION" -- pyproject.toml uv.lock
+          git tag "$VERSION"
+          git push origin "refs/tags/$VERSION"
+
+      - name: GitHub-kiadás létrehozása
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.version.outputs.previous }}
+        run: |
+          args=(--verify-tag --title "$VERSION" --generate-notes)
+          if [ -n "$PREVIOUS" ]; then
+            args+=(--notes-start-tag "$PREVIOUS")
+          fi
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            args+=(--latest)
+          else
+            args+=(--prerelease)
+          fi
+          # "Release-Intro: <sentence>" lines of the merge commit go above the list of changes.
+          intro=$(git log -1 --format=%B "$GITHUB_SHA" | sed -n 's/^Release-Intro:[[:space:]]*//p')
+          if [ -n "$intro" ]; then
+            args+=(--notes "$intro"$'\n')
+          fi
+          gh release create "$VERSION" "${args[@]}"
