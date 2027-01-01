@@ -100,6 +100,8 @@ class Invoice:
     status: str | None
     billing_period: str | None
     explanation_available: bool | None = None
+    # The serial number of the meter that the invoice bills, if MVM names it.
+    meter_serial: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +122,8 @@ class Invoices:
     invoices: tuple[Invoice, ...]
     places: tuple[Place, ...]
     balances: Mapping[str, int]
+    # The names of the fields of the invoices, without values, for diagnostics.
+    invoice_fields: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
