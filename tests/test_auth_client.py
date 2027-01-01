@@ -1,5 +1,7 @@
 """Login, token refresh and requests, against a fake session."""
 
+import base64
+import json
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import aiohttp
@@ -18,6 +20,7 @@ from aiomvm import (
     MvmRejectedError,
 )
 from aiomvm import auth as auth_module
+from aiomvm.auth import _token_claims
 from aiomvm.const import AUTHORIZATION_URL, TOKEN_URL
 
 
@@ -193,3 +196,10 @@ async def test_refused_token_is_refreshed_once(session) -> None:
     await auth.async_access_token()
     await auth.async_access_token(rejected="an-older-token")
     assert len(session.calls) == 1
+
+
+@pytest.mark.parametrize("subject", [None, 5, "", "  "])
+def test_token_without_subject(subject: object) -> None:
+    payload = base64.urlsafe_b64encode(json.dumps({"sub": subject}).encode())
+    with pytest.raises(MvmParseError):
+        _token_claims(f"x.{payload.decode().rstrip('=')}.y")

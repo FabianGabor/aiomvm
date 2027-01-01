@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from datetime import date
 
 
@@ -107,7 +108,7 @@ class Invoices:
     total_due: int | None
     invoices: tuple[Invoice, ...]
     places: tuple[Place, ...]
-    balances: dict[str, int]
+    balances: Mapping[str, int]
 
 
 @dataclass(frozen=True, slots=True)

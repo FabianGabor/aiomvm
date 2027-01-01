@@ -91,7 +91,10 @@ def has_changes(since: str) -> bool:
     """Return whether the package differs from the one of a tag."""
     if not since:
         return True
-    diff = ["git", "diff", "--quiet", since, "HEAD", "--", "src"]
+    # The tag is on a release commit that only sets the version, so compare with
+    # its parent, the commit that was released.
+    shipped = ["src", "pyproject.toml", "README.md", "LICENSE"]
+    diff = ["git", "diff", "--quiet", f"{since}~1", "HEAD", "--", *shipped]
     return subprocess.run(diff, check=False).returncode != 0
 
 
