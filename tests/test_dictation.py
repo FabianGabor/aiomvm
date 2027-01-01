@@ -251,3 +251,19 @@ async def test_finishing_needs_an_explicit_answer(session, answer) -> None:
         await mvm.async_finish_dictation(
             meter.place, [ReadingInput(meter.registers[0], 1)], "S1"
         )
+
+
+async def test_body_leaves_out_what_mvm_did_not_send(session) -> None:
+    mvm = client(session)
+    payload = meters_payload()
+    meter_data = payload["meroorak"][0]["meroorak"][0]["meroora"]
+    del meter_data["szamlaloAzonosito"]
+    del meter_data["szamlaloTipus"]
+    meter = parse_meters(payload)[0]
+    session.add("POST", f"{DICTATION_URL}/meroallas-validacio", json={})
+    await mvm.async_validate_readings(
+        meter.place, [ReadingInput(meter.registers[0], 12100)]
+    )
+    sent = session.calls[-1][2]["data"]
+    body = json.loads(b"".join([chunk async for chunk in sent]))
+    assert body["meroallasok"] == [{"gyariSzam": "E100", "meroallas": 12100}]
