@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aiomvm"
-version = "2027.1.0"
+version = "2027.1.0b2"
 description = "Async client of the API of the MVM Next app (unofficial)"
 readme = "README.md"
 license = "MIT"
