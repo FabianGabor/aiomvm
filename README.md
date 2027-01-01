@@ -11,6 +11,8 @@ await auth.async_exchange(request, pasted)
 client = MvmClient(session, auth)
 meters = await client.async_get_meters()
 invoices = await client.async_get_invoices()
+# The meters and tariffs that an electricity invoice bills.
+billing = await client.async_get_billing_data(invoices.invoices[0].number)
 ```
 
 MVM protects the login form with reCAPTCHA, so there is no password login.

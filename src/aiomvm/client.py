@@ -3,6 +3,7 @@
 import json
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 import aiohttp
 
@@ -22,6 +23,7 @@ from .errors import (
     MvmUnknownOutcomeError,
 )
 from .models import (
+    BillingData,
     DictationResult,
     DictationStatus,
     Invoices,
@@ -31,6 +33,7 @@ from .models import (
 )
 from .parsers import (
     parse_active_profile,
+    parse_billing_data,
     parse_dictation,
     parse_invoices,
     parse_meters,
@@ -44,6 +47,7 @@ _METERS = "meroora/v3/meroorak"
 _PROFILES = "api/v1/felhasznaloi-profil/list"
 _INVOICES = "api/v1/szamla/list"
 _DICTATION = "meroora/v3/diktalas"
+_EXPLANATION = "api/v1/aram-szamlamagyarazo"
 
 
 class MvmClient:
@@ -75,6 +79,23 @@ class MvmClient:
     async def async_get_invoices(self) -> Invoices:
         """Return the open and the latest invoices."""
         return parse_invoices(await self._async_request("GET", _INVOICES))
+
+    async def async_get_billing_data(self, invoice_number: str) -> BillingData:
+        """
+        Return what an electricity invoice bills: meters and tariffs.
+
+        Only electricity invoices with an explanation have it.
+        """
+        # The number becomes a part of the address and must not change the path.
+        if invoice_number.strip(".") == "":
+            msg = "The invoice number cannot be used in an address"
+            raise MvmRejectedError(msg)
+        number = quote(invoice_number, safe="")
+        return parse_billing_data(
+            await self._async_request(
+                "GET", f"{_EXPLANATION}/{number}/szamlazasi-adatok"
+            )
+        )
 
     async def async_validate_readings(
         self, place: Place, readings: Sequence[ReadingInput]
@@ -189,6 +210,7 @@ class MvmClient:
             headers["Content-Type"] = "application/json"
             headers["Content-Length"] = str(len(raw))
             payload = {"data": _single_use(raw)}
+        msg = None
         try:
             async with self._session.request(
                 method,
@@ -205,13 +227,15 @@ class MvmClient:
                 if response.status not in (200, 201):
                     return response.status, None
                 return response.status, await response.json(content_type=None)
-        except (aiohttp.ClientError, TimeoutError) as err:
+        except aiohttp.ClientError, TimeoutError:
             msg = "MVM cannot be reached"
-            raise MvmConnectionError(msg) from err
         except ValueError:
             pass
-        # Raised outside the handler: the JSON error would stay attached as the
-        # context, with the response and its personal data.
+        # Raised outside the handlers: the caught error would stay attached as the
+        # context, with the address (it may hold an invoice number) or the
+        # response and its personal data.
+        if msg is not None:
+            raise MvmConnectionError(msg)
         msg = "MVM's response is not JSON"
         raise MvmParseError(msg)
 

@@ -18,6 +18,7 @@ from .errors import (
     MvmUnknownOutcomeError,
 )
 from .models import (
+    BillingData,
     DictationResult,
     DictationStatus,
     Invoice,
@@ -35,6 +36,7 @@ from .models import (
 
 __all__ = [
     "AuthorizationRequest",
+    "BillingData",
     "DictationResult",
     "DictationStatus",
     "Invoice",
