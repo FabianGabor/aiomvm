@@ -210,6 +210,7 @@ class MvmClient:
             headers["Content-Type"] = "application/json"
             headers["Content-Length"] = str(len(raw))
             payload = {"data": _single_use(raw)}
+        msg = None
         try:
             async with self._session.request(
                 method,
@@ -226,13 +227,15 @@ class MvmClient:
                 if response.status not in (200, 201):
                     return response.status, None
                 return response.status, await response.json(content_type=None)
-        except (aiohttp.ClientError, TimeoutError) as err:
+        except aiohttp.ClientError, TimeoutError:
             msg = "MVM cannot be reached"
-            raise MvmConnectionError(msg) from err
         except ValueError:
             pass
-        # Raised outside the handler: the JSON error would stay attached as the
-        # context, with the response and its personal data.
+        # Raised outside the handlers: the caught error would stay attached as the
+        # context, with the address (it may hold an invoice number) or the
+        # response and its personal data.
+        if msg is not None:
+            raise MvmConnectionError(msg)
         msg = "MVM's response is not JSON"
         raise MvmParseError(msg)
 

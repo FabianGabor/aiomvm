@@ -1,5 +1,8 @@
 """Billing data of electricity invoices."""
 
+import traceback
+
+import aiohttp
 import pytest
 from conftest import token_response
 
@@ -7,6 +10,7 @@ from aiomvm import (
     BillingData,
     MvmAuth,
     MvmClient,
+    MvmConnectionError,
     MvmParseError,
     MvmRejectedError,
 )
@@ -76,3 +80,21 @@ async def test_request(client, session) -> None:
         json={"partnerAdatok": {"tarifaList": ["B"]}},
     )
     assert await client.async_get_billing_data("S/1") == BillingData((), ("B",))
+
+
+@pytest.mark.parametrize("error", [aiohttp.ClientError, TimeoutError])
+async def test_the_number_stays_out_of_errors(client, session, error) -> None:
+    session.add("POST", TOKEN_URL, json=token_response())
+    # Joined, so that the source lines in the traceback do not spell it out.
+    number = "".join(("SEC", "RET123"))
+    address = url(number)
+    session.add("GET", address, exc=error(f"failed for url='{address}'"))
+    with pytest.raises(MvmConnectionError) as caught:
+        await client.async_get_billing_data(number)
+    assert number not in "".join(traceback.format_exception(caught.value))
+    assert caught.value.__context__ is None
+
+
+def test_numeric_serials_are_kept() -> None:
+    data = {"diktalasAdatok": {"meroGyariszamList": [123, "123", True]}}
+    assert parse_billing_data(data).meter_serials == ("123",)

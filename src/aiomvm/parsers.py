@@ -230,7 +230,9 @@ def _texts(part: object, name: str) -> tuple[str, ...]:
     values = part.get(name) if isinstance(part, dict) else None
     if not isinstance(values, list):
         return ()
-    return tuple(dict.fromkeys(text for value in values if (text := read_text(value))))
+    return tuple(
+        dict.fromkeys(text for value in values if (text := _number_or_text(value)))
+    )
 
 
 def _parse_settled(*, flag: bool | None, status: str | None) -> bool | None:
