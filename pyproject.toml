@@ -19,7 +19,7 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Typing :: Typed",
 ]
-dependencies = ["aiohttp>=3.11"]
+dependencies = ["aiohttp>=3.14"]
 
 [project.urls]
 Source = "https://github.com/FabianGabor/aiomvm"
@@ -29,7 +29,7 @@ Issues = "https://github.com/FabianGabor/aiomvm/issues"
 dev = ["mypy==2.5.0", "pytest", "pytest-asyncio", "pytest-cov", "ruff==0.17.8"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests"]
+include = ["src", "tests", "scripts"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -145,8 +145,9 @@ async def test_finishing_is_not_resent_on_a_broken_connection(monkeypatch) -> No
     received: list[str] = []
 
     async def handle(request: web.Request) -> web.Response:
-        await request.read()
+        # Before reading: an empty resend would hang while the body is awaited.
         received.append(request.method)
+        await request.read()
         if request.method == "PUT":
             request.transport.close()
         return web.json_response({"meroorak": []})
@@ -198,5 +199,33 @@ async def test_unreadable_answers_are_not_kept_in_the_error(session, url) -> Non
     session.add("POST" if url == TOKEN_URL else "GET", url, text="<secret>")
     with pytest.raises(MvmParseError) as error:
         await mvm.async_get_invoices()
+    assert error.value.__cause__ is None
+    assert error.value.__context__ is None
+
+
+async def test_finishing_asks_for_the_token_once(session, monkeypatch) -> None:
+    mvm = client(session)
+    meter = parse_meters(meters_payload())[0]
+    session.add("PUT", f"{DICTATION_URL}/befejezes", json={})
+    asked: list[str] = []
+
+    async def token(*, rejected: str | None = None) -> str:
+        if asked:
+            raise MvmConnectionError
+        asked.append("token")
+        return "token"
+
+    monkeypatch.setattr(mvm._auth, "async_access_token", token)
+    await mvm.async_finish_dictation(
+        meter.place, [ReadingInput(meter.registers[0], 1)], "S1"
+    )
+    assert session.calls[-1][0] == "PUT"
+
+
+@pytest.mark.parametrize("lifetime", ["<secret>", None])
+async def test_bad_token_field_is_not_kept_in_the_error(session, lifetime) -> None:
+    session.add("POST", TOKEN_URL, json={**token_response(), "expires_in": lifetime})
+    with pytest.raises(MvmParseError) as error:
+        await MvmAuth(session, "refresh-0").async_access_token()
     assert error.value.__cause__ is None
     assert error.value.__context__ is None
