@@ -82,7 +82,7 @@ class Meter:
     registers: tuple[Register, ...]
     dictation_period: Period | None
     annual_reading_period: Period | None
-    dictation_enabled: bool
+    dictation_enabled: bool | None
 
 
 @dataclass(frozen=True, slots=True)
