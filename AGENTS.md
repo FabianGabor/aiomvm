@@ -14,3 +14,12 @@ aiomvm: async client of the JSON API of MVM's Android app, used by [ha-mvm](http
 - Versions are `year.month.patch`.
 - PyPI trusts `release.yml` and the environment `pypi` (Trusted Publisher); renaming either needs a change on PyPI.
 - Pin GitHub Actions to a full commit SHA with a version comment.
+
+## Working rules
+
+- Every new feature and bug gets a new GitHub issue, and its pull request is linked to it: `Closes #N` in the pull request body and in the squash commit body (GitHub closes the issue when that commit reaches `main`). Write issue and pull request descriptions in Hungarian where possible.
+- Every feature and bug fix is tested thoroughly, edge cases included; the goal is coverage close to 100 %.
+- Every review finding that holds gets a regression test, or a ruff or other linter rule that catches it; if neither makes sense, say why in the reply to the finding.
+- Branch names describe the work: `feat/…`, `fix/…` or `chore/…` with a short Hungarian name without accents, e.g. `fix/diktalas-biztonsag`. Don't use generated session names.
+- Use GitHub stacked pull requests when pull requests of this repository depend on each other.
+- Don't merge into `beta` while a stable release is running.
