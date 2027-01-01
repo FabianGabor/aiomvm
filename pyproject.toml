@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aiomvm"
+version = "2027.1.0"
+description = "Async client of the API of the MVM Next app (unofficial)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Fábián Gábor" }]
+requires-python = ">=3.14"
+keywords = ["mvm", "energy", "hungary", "home-assistant"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+dependencies = ["aiohttp>=3.14"]
+
+[project.urls]
+Source = "https://github.com/FabianGabor/aiomvm"
+Issues = "https://github.com/FabianGabor/aiomvm/issues"
+
+[dependency-groups]
+dev = ["mypy==2.5.0", "pytest", "pytest-asyncio", "pytest-cov", "ruff==0.17.8"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "scripts"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:"]
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = ["ANN401", "D203", "D212", "COM812", "ISC001", "CPY001", "PLR0914"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "INP001", "D", "PYI034", "S105", "S106", "SLF001", "PLR2004", "ARG001", "ARG002", "PLR0913", "PLR0917", "ANN", "D103", "FBT", "TC", "E501"]
+"scripts/*" = ["T201", "S603", "S607", "INP001"]
