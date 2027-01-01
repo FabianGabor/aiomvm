@@ -13,7 +13,7 @@ authors = [{ name = "Fábián Gábor" }]
 requires-python = ">=3.14"
 keywords = ["mvm", "energy", "hungary", "home-assistant"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Framework :: AsyncIO",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3.14",
