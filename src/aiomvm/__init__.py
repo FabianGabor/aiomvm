@@ -33,6 +33,7 @@ from .models import (
     Register,
     Utility,
 )
+from .pdf import parse_invoice_pdf
 
 __all__ = [
     "AuthorizationRequest",
@@ -61,4 +62,5 @@ __all__ = [
     "Register",
     "Tokens",
     "Utility",
+    "parse_invoice_pdf",
 ]
