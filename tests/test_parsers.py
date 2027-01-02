@@ -143,6 +143,30 @@ def test_dictation() -> None:
     assert result.values[0].quality is ReadingQuality.ABOVE_LIMIT
 
 
+@pytest.mark.parametrize(
+    ("raw", "value"),
+    [
+        (12100, "12100"),
+        (12100.0, "12100"),
+        (12100.4, "12100,4"),
+        (1.234, "1,234"),
+        (123.456, "123,456"),
+        (0, "0"),
+        (True, None),
+        (None, None),
+        ("  ", None),
+        ([12100], None),
+    ],
+)
+def test_dictation_value_as_number(raw: object, value: str | None) -> None:
+    result = parse_dictation(
+        {"elokeszitettErtekek": [{"gyariSzam": 100, "rogzitettErtek": raw}]},
+        DictationStatus.PREPARED,
+    )
+    assert result.values[0].value == value
+    assert result.values[0].meter_serial == "100"
+
+
 def test_dictation_without_prepared_data() -> None:
     result = parse_dictation(
         {"diktalasAllapot": "BEFEJEZETT", "elokeszitettAdatok": None}
