@@ -111,9 +111,14 @@ def _number_or_text(value: object) -> str | None:
 
 def _echoed_value(value: object) -> str | None:
     """Return a dictated value as text; the app also accepts a JSON number."""
-    if type(value) is float and value.is_integer():
-        value = int(value)
-    return str(value) if type(value) in (int, float) else read_text(value)
+    if type(value) is int:
+        return str(value)
+    if type(value) is not float:
+        return read_text(value)
+    if value.is_integer():
+        return str(int(value))
+    # A decimal comma: "1.234" would read as a thousands separator.
+    return str(value).replace(".", ",")
 
 
 def _parse_register(item: dict[str, Any]) -> Register:
