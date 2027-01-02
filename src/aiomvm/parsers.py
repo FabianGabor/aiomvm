@@ -109,6 +109,18 @@ def _number_or_text(value: object) -> str | None:
     return str(value) if type(value) is int else read_text(value)
 
 
+def _echoed_value(value: object) -> str | None:
+    """Return a dictated value as text; the app also accepts a JSON number."""
+    if type(value) is int:
+        return str(value)
+    if type(value) is not float:
+        return read_text(value)
+    if value.is_integer():
+        return str(int(value))
+    # A decimal comma: "1.234" would read as a thousands separator.
+    return str(value).replace(".", ",")
+
+
 def _parse_register(item: dict[str, Any]) -> Register:
     meter = read_object(item.get("meroora"), "meter")
     return Register(
@@ -285,9 +297,9 @@ def parse_dictation(
         expected_invoice=read_text(prepared.get("varhatoSzamlaertek")),
         values=tuple(
             PreparedValue(
-                meter_serial=read_text(value.get("gyariSzam")),
+                meter_serial=_number_or_text(value.get("gyariSzam")),
                 register_type=read_text(value.get("szamlaloTipus")),
-                value=read_text(value.get("rogzitettErtek")),
+                value=_echoed_value(value.get("rogzitettErtek")),
                 quality=_QUALITIES.get(str(value.get("rogzitettErtekMinosites"))),
             )
             for value in read_list(
