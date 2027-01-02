@@ -48,6 +48,9 @@ _PROFILES = "api/v1/felhasznaloi-profil/list"
 _INVOICES = "api/v1/szamla/list"
 _DICTATION = "meroora/v3/diktalas"
 _EXPLANATION = "api/v1/aram-szamlamagyarazo"
+_PDF = "api/v1/szamla/pdf-export"
+# An invoice is a few hundred kilobytes.
+_MAX_FILE_BYTES = 10_000_000
 
 
 class MvmClient:
@@ -96,6 +99,21 @@ class MvmClient:
                 "GET", f"{_EXPLANATION}/{number}/szamlazasi-adatok"
             )
         )
+
+    async def async_get_invoice_pdf(self, invoice_number: str) -> bytes:
+        """
+        Return the PDF of an invoice.
+
+        It holds personal data. ``parse_invoice_pdf`` reads the meters from it.
+        """
+        # It goes in the body of the request, so the address stays as it is.
+        data = await self._async_request(
+            "POST", _PDF, {"szamlaSorszam": invoice_number}
+        )
+        if not isinstance(data, bytes) or not data.startswith(b"%PDF-"):
+            msg = "MVM's response is not a PDF"
+            raise MvmParseError(msg)
+        return data
 
     async def async_validate_readings(
         self, place: Place, readings: Sequence[ReadingInput]
@@ -193,8 +211,12 @@ class MvmClient:
         token: str,
         profile: str | None,
     ) -> tuple[int, Any]:
+        # The only answer that is a file and not JSON.
+        binary = path == _PDF
         headers = {
-            "Accept": "application/json, application/problem+json",
+            "Accept": "application/pdf, application/problem+json"
+            if binary
+            else "application/json, application/problem+json",
             "Authorization": f"Bearer {token}",
             "Application-Platform": APPLICATION_PLATFORM,
             "Application-Version": APPLICATION_VERSION,
@@ -226,6 +248,8 @@ class MvmClient:
                 check_status(response)
                 if response.status not in (200, 201):
                     return response.status, None
+                if binary:
+                    return response.status, await _read_file(response)
                 return response.status, await response.json(content_type=None)
         except aiohttp.ClientError, TimeoutError:
             msg = "MVM cannot be reached"
@@ -238,6 +262,16 @@ class MvmClient:
             raise MvmConnectionError(msg)
         msg = "MVM's response is not JSON"
         raise MvmParseError(msg)
+
+
+async def _read_file(response: aiohttp.ClientResponse) -> bytes:
+    data = bytearray()
+    async for chunk in response.content.iter_chunked(65536):
+        data += chunk
+        if len(data) > _MAX_FILE_BYTES:
+            msg = "The file of MVM is too large"
+            raise MvmParseError(msg)
+    return bytes(data)
 
 
 async def _single_use(data: bytes) -> AsyncIterator[bytes]:

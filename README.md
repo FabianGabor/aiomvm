@@ -13,6 +13,9 @@ meters = await client.async_get_meters()
 invoices = await client.async_get_invoices()
 # The meters and tariffs that an electricity invoice bills.
 billing = await client.async_get_billing_data(invoices.invoices[0].number)
+# The PDF also names the meter; reading it blocks, so do it in an executor.
+pdf = await client.async_get_invoice_pdf(invoices.invoices[0].number)
+billed = await loop.run_in_executor(None, parse_invoice_pdf, pdf, serials)
 ```
 
 MVM protects the login form with reCAPTCHA, so there is no password login.
