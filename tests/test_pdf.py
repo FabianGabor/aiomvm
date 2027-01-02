@@ -128,3 +128,24 @@ async def test_no_pdf(client, session, answer, error) -> None:
     session.add("POST", URL, **answer)
     with pytest.raises(error):
         await client.async_get_invoice_pdf("SZ1")
+
+
+@pytest.mark.parametrize(
+    ("line", "found"),
+    [
+        ("123456780", ()),
+        ("12345678A", ()),
+        ("12345678", ("12345678",)),
+        ("12345678 1", ("12345678",)),
+        ("123456782026.11.01", ("12345678",)),
+        ("1234567890", ("1234567890",)),
+    ],
+)
+def test_serial_is_not_a_part_of_a_longer_number(line, found) -> None:
+    serials = ["12345678", "1234567890"]
+    assert parse_invoice_pdf(pdf([line]), serials).meter_serials == found
+
+
+def test_tariff_ends_before_another_column() -> None:
+    lines = [f"Árszabás: {TARIFF}    Minta Utca 1", "Árszabás: " + "x" * 61]
+    assert parse_invoice_pdf(pdf(lines), []).tariffs == (TARIFF,)

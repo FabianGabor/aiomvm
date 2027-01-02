@@ -136,7 +136,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.14" },
-    { name = "pypdf", specifier = ">=5.0" },
+    { name = "pypdf", specifier = ">=6.20" },
 ]
 
 [package.metadata.requires-dev]

@@ -16,7 +16,13 @@ if TYPE_CHECKING:
 _MAX_PAGES = 50
 # A shorter serial number could be a part of any other number.
 _MIN_SERIAL_LENGTH = 6
-_TARIFF = re.compile(r"^[ \t]*Árszabás:[ \t]*(\S.*?)[ \t]*$", re.MULTILINE)
+# A wide gap starts another column, which is not the name any more.
+_TARIFF = re.compile(
+    r"^[ \t]*Árszabás:[ \t]*(\S.*?)(?:[ \t]{2,}|\t|[ \t]*$)", re.MULTILINE
+)
+_MAX_TARIFF_LENGTH = 60
+# The table's text may run on with the billed period after the serial number.
+_AFTER_SERIAL = r"(?=\d{4}\.\d\d\.\d\d|(?![0-9A-Za-z]))"
 # Two bytes of a character that were read as two characters.
 _PAIR = re.compile(r"([\x00\x01])(.)", re.DOTALL)
 
@@ -33,7 +39,13 @@ def parse_invoice_pdf(data: bytes, meter_serials: Iterable[str]) -> BillingData:
         meter_serials=tuple(
             serial for serial in dict.fromkeys(meter_serials) if _names(text, serial)
         ),
-        tariffs=tuple(dict.fromkeys(_TARIFF.findall(text))),
+        tariffs=tuple(
+            dict.fromkeys(
+                name
+                for name in _TARIFF.findall(text)
+                if len(name) <= _MAX_TARIFF_LENGTH
+            )
+        ),
     )
 
 
@@ -57,7 +69,6 @@ def _decode(text: str) -> str:
 
 
 def _names(text: str, serial: str) -> bool:
-    # The table's text runs on after the serial, so only its start is bounded.
     return len(serial) >= _MIN_SERIAL_LENGTH and bool(
-        re.search(rf"(?<![0-9A-Za-z]){re.escape(serial)}", text)
+        re.search(rf"(?<![0-9A-Za-z]){re.escape(serial)}{_AFTER_SERIAL}", text)
     )
