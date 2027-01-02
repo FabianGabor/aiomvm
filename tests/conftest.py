@@ -2,6 +2,7 @@
 
 import base64
 import json
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
@@ -143,10 +144,20 @@ class FakeResponse:
         json_body: Any = None,
         text: str = "",
         headers: dict[str, str] | None = None,
+        body: bytes = b"",
     ) -> None:
+        self._bytes = body
         self.status = status
         self.headers = headers or {}
         self._text = text if json_body is None else json.dumps(json_body)
+
+    @property
+    def content(self) -> FakeResponse:
+        return self
+
+    async def iter_chunked(self, size: int) -> AsyncIterator[bytes]:
+        for start in range(0, len(self._bytes), size):
+            yield self._bytes[start : start + size]
 
     async def json(self, content_type: str | None = None) -> Any:
         return json.loads(self._text)
